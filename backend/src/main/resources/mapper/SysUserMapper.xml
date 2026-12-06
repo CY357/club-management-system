@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.club.signup.mapper.SysUserMapper">
+
+    <!-- 通用查询字段（不含逻辑删除数据） -->
+    <sql id="BaseColumns">
+        id, username, password, real_name, student_no, gender, phone, email,
+        college, major, class_name, avatar, role, club_id, status, deleted,
+        create_time, update_time
+    </sql>
+
+    <select id="selectByUsername" resultType="com.club.signup.entity.SysUser">
+        SELECT
+        <include refid="BaseColumns"/>
+        FROM sys_user
+        WHERE username = #{username}
+        AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByStudentNo" resultType="com.club.signup.entity.SysUser">
+        SELECT
+        <include refid="BaseColumns"/>
+        FROM sys_user
+        WHERE student_no = #{studentNo}
+        AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <!-- =========================================================
+         管理员端用户分页查询
+         1. 左连接 club 带出社团名称，便于列表直接展示「所属社团」
+         2. 右侧条件全部可选，由 UserQueryDTO 动态拼接
+         ========================================================= -->
+    <select id="selectUserPage" resultType="com.club.signup.vo.AdminUserVO">
+        SELECT
+            u.id,
+            u.username,
+            u.real_name,
+            u.student_no,
+            u.gender,
+            u.phone,
+            u.email,
+            u.college,
+            u.major,
+            u.class_name,
+            u.avatar,
+            u.role,
+            u.club_id,
+            u.status,
+            u.create_time,
+            c.name AS club_name
+        FROM sys_user u
+        LEFT JOIN club c ON c.id = u.club_id AND c.deleted = 0
+        WHERE u.deleted = 0
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                u.username LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <if test="query.role != null and query.role != ''">
+            AND u.role = #{query.role}
+        </if>
+        <if test="query.status != null">
+            AND u.status = #{query.status}
+        </if>
+        <if test="query.clubId != null">
+            AND u.club_id = #{query.clubId}
+        </if>
+        ORDER BY u.id DESC
+    </select>
+
+</mapper>

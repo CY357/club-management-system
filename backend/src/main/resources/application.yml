@@ -1,0 +1,69 @@
+server:
+  port: 8080
+  tomcat:
+    uri-encoding: UTF-8
+
+spring:
+  application:
+    name: club-signup
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 请根据本机 MySQL 8.0 的实际情况修改库名、账号与密码
+    url: jdbc:mysql://localhost:3306/club_signup?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: root
+    # 本机 MySQL 8.0（服务名 MySQL80）root 密码为 root
+    password: root
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 20
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.club.signup.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    # 使用 SLF4J 输出 SQL，配合下方 logging.level 开启/关闭
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT 配置
+# secret 请在生产环境替换为自己的随机字符串（长度必须 >= 32 字符）
+jwt:
+  secret: club-signup-jwt-secret-key-2024-change-me-in-production
+  # Token 有效期：12 小时（毫秒）
+  expiration: 43200000
+  header: Authorization
+  prefix: "Bearer "
+
+# 业务自定义配置
+app:
+  # 是否在启动时初始化演示账号与示例数据（生产环境请置为 false）
+  init-demo-data: true
+  cors:
+    # 允许跨域访问的前端来源，多个用英文逗号分隔
+    allowed-origins: http://localhost:8081,http://127.0.0.1:8081,http://localhost:8082
+  export:
+    excel:
+      # 单次导出报名名单的最大行数，超过时提示先按审核状态筛选
+      max-rows: 5000
+
+logging:
+  level:
+    root: info
+    com.club.signup: debug
+    com.club.signup.mapper: debug
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

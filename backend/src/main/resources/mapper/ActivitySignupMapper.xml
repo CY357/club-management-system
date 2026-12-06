@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.club.signup.mapper.ActivitySignupMapper">
+
+    <!-- =========================================================
+         报名记录公共字段
+         s: activity_signup  a: club_activity  c: club  u: sys_user
+         ========================================================= -->
+    <sql id="SignupColumns">
+        s.id,
+        s.activity_id,
+        s.user_id,
+        s.status,
+        s.apply_remark,
+        s.audit_remark,
+        s.audit_time,
+        s.sign_time,
+        s.create_time,
+        a.title AS activity_title,
+        a.club_id,
+        a.location,
+        a.start_time,
+        a.end_time,
+        a.signup_start_time,
+        a.signup_end_time,
+        a.need_audit,
+        c.name AS club_name,
+        u.username,
+        u.real_name,
+        u.student_no,
+        u.college,
+        u.phone
+    </sql>
+
+    <!-- =========================================================
+         公共筛选条件（分页 / 统计 / 导出三处复用，保证统计行数与导出明细一致）
+         - 学生端：query.userId 由 Service 强制注入
+         - 社长端：query.clubId 由 Service 强制注入
+         - 管理员端：可自由按社团 / 活动 / 状态 / 关键字筛选
+         ========================================================= -->
+    <sql id="SignupFilter">
+        <if test="query.userId != null">
+            AND s.user_id = #{query.userId}
+        </if>
+        <if test="query.clubId != null">
+            AND a.club_id = #{query.clubId}
+        </if>
+        <if test="query.activityId != null">
+            AND s.activity_id = #{query.activityId}
+        </if>
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                a.title LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <select id="selectSignupPage" resultType="com.club.signup.vo.SignupVO">
+        SELECT
+        <include refid="SignupColumns"/>
+        FROM activity_signup s
+        INNER JOIN club_activity a ON a.id = s.activity_id AND a.deleted = 0
+        LEFT JOIN club c ON c.id = a.club_id AND c.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        <where>
+            <include refid="SignupFilter"/>
+        </where>
+        ORDER BY s.id DESC
+    </select>
+
+    <select id="selectSignupByActivityAndUser" resultType="com.club.signup.vo.SignupVO">
+        SELECT
+        <include refid="SignupColumns"/>
+        FROM activity_signup s
+        INNER JOIN club_activity a ON a.id = s.activity_id AND a.deleted = 0
+        LEFT JOIN club c ON c.id = a.club_id AND c.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        WHERE s.activity_id = #{activityId}
+          AND s.user_id = #{userId}
+        LIMIT 1
+    </select>
+
+    <!-- 导出行数预估：先 COUNT 再决定是否允许导出，避免把几十万行读进内存 -->
+    <select id="countSignups" resultType="long">
+        SELECT COUNT(*)
+        FROM activity_signup s
+        INNER JOIN club_activity a ON a.id = s.activity_id AND a.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        <where>
+            <include refid="SignupFilter"/>
+        </where>
+    </select>
+
+    <!-- 导出明细：不分页，按报名先后升序，保证导出文件顺序稳定 -->
+    <select id="selectSignupList" resultType="com.club.signup.vo.SignupVO">
+        SELECT
+        <include refid="SignupColumns"/>
+        FROM activity_signup s
+        INNER JOIN club_activity a ON a.id = s.activity_id AND a.deleted = 0
+        LEFT JOIN club c ON c.id = a.club_id AND c.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        <where>
+            <include refid="SignupFilter"/>
+        </where>
+        ORDER BY s.id ASC
+    </select>
+
+    <!-- 取消后重新报名：复用原记录，条件 status = 2 保证并发下只有一次生效 -->
+    <update id="reactivate">
+        UPDATE activity_signup
+        SET status       = #{status},
+            apply_remark = #{applyRemark,jdbcType=VARCHAR},
+            audit_remark = NULL,
+            audit_time   = NULL,
+            sign_time    = NULL,
+            update_time  = NOW()
+        WHERE id = #{id}
+          AND status = 2
+    </update>
+
+    <!-- 取消报名：条件 status IN (0,1) 保证并发重复取消时只有一个事务成功 -->
+    <update id="cancel">
+        UPDATE activity_signup
+        SET status      = 2,
+            update_time = NOW()
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND status IN (0, 1)
+    </update>
+
+    <!-- 批量审核：status = 0 条件保证「已被学生取消 / 已被其他社长审核」的记录不会被覆盖 -->
+    <update id="auditBatch">
+        UPDATE activity_signup
+        SET status       = #{status},
+            audit_remark = #{auditRemark,jdbcType=VARCHAR},
+            audit_time   = #{auditTime},
+            update_time  = NOW()
+        WHERE status = 0
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 签到：条件 status = 1 保证同一用户同一活动只能成功签到一次 -->
+    <update id="checkin">
+        UPDATE activity_signup
+        SET status      = 3,
+            sign_time   = #{signTime},
+            update_time = NOW()
+        WHERE activity_id = #{activityId}
+          AND user_id = #{userId}
+          AND status = 1
+    </update>
+
+    <!-- 签到名单：只看应到名单（已通过 1 / 已签到 3），未签到排前面便于现场点名 -->
+    <select id="selectCheckinPage" resultType="com.club.signup.vo.SignupVO">
+        SELECT
+        <include refid="SignupColumns"/>
+        FROM activity_signup s
+        INNER JOIN club_activity a ON a.id = s.activity_id AND a.deleted = 0
+        LEFT JOIN club c ON c.id = a.club_id AND c.deleted = 0
+        LEFT JOIN sys_user u ON u.id = s.user_id AND u.deleted = 0
+        WHERE s.activity_id = #{query.activityId}
+          AND a.club_id = #{query.clubId}
+          AND s.status IN (1, 3)
+        <if test="query.status != null">
+            AND s.status = #{query.status}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                u.real_name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.student_no LIKE CONCAT('%', #{query.keyword}, '%')
+                OR u.username LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        ORDER BY CASE WHEN s.status = 3 THEN 1 ELSE 0 END ASC, s.id ASC
+    </select>
+
+    <!-- 签到统计：原始计数交给 Java 计算派生指标，保证统计口径只有一处定义 -->
+    <select id="selectCheckinStats" resultType="com.club.signup.vo.CheckinStatsVO">
+        SELECT
+            a.id AS activity_id,
+            a.title AS activity_title,
+            a.checkin_start_time,
+            a.checkin_end_time,
+            IFNULL(SUM(CASE WHEN s.status IN (1, 3) THEN 1 ELSE 0 END), 0) AS should_attend,
+            IFNULL(SUM(CASE WHEN s.status = 3 THEN 1 ELSE 0 END), 0) AS checked_in,
+            IFNULL(SUM(CASE WHEN s.status = 0 THEN 1 ELSE 0 END), 0) AS pending_audit
+        FROM club_activity a
+        LEFT JOIN activity_signup s ON s.activity_id = a.id
+        WHERE a.id = #{activityId}
+          AND a.deleted = 0
+        GROUP BY a.id, a.title, a.checkin_start_time, a.checkin_end_time
+    </select>
+
+</mapper>

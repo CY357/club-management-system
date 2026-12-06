@@ -1,0 +1,47 @@
+// ============================================================
+// 设计变量：通过 vue.config.js 的 additionalData 全局注入
+// 仅声明变量，不输出任何 CSS，避免样式重复打包
+// ============================================================
+
+// 主色
+$primary: #3d5afe;
+$primary-light: #5c7cfa;
+$primary-dark: #2a44d6;
+$accent: #00c2a8;
+
+// 背景
+$bg-page: #f4f6fb;
+$bg-card: #ffffff;
+$sidebar-bg: #101a33;
+$sidebar-bg-deep: #0b1428;
+
+// 文字
+$text-main: #1d2129;
+$text-regular: #4e5969;
+$text-secondary: #a9aeb8;
+$text-white: #ffffff;
+
+// 功能色
+$success: #00b42a;
+$warning: #ff7d00;
+$danger: #f53f3f;
+
+// 边框与阴影
+$border-light: #edf0f7;
+$border-base: #e3e8f3;
+$radius-lg: 18px;
+$radius-md: 12px;
+$radius-sm: 8px;
+$shadow-card: 0 10px 30px rgba(16, 26, 51, 0.06);
+$shadow-hover: 0 18px 40px rgba(61, 90, 254, 0.16);
+
+// 布局尺寸
+$sidebar-width: 224px;
+$sidebar-width-collapsed: 68px;
+$navbar-height: 64px;
+
+// 字体
+$font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+
+// 缓动
+$ease: cubic-bezier(0.4, 0, 0.2, 1);

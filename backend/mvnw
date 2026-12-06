@@ -1,0 +1,33 @@
+#!/bin/sh
+# ============================================================
+#  Maven Wrapper（脚本式，Linux / macOS）
+#  用途：未安装 Maven 时自动下载 Maven 3.9.9
+#  用法：./mvnw clean package
+# ============================================================
+set -e
+
+BASE_DIR=$(cd "$(dirname "$0")" && pwd)
+MVN_VERSION=3.9.9
+DIST_DIR="$BASE_DIR/.mvn/wrapper/dists"
+MVN_HOME="$DIST_DIR/apache-maven-$MVN_VERSION"
+MVN_BIN="$MVN_HOME/bin/mvn"
+
+if command -v mvn >/dev/null 2>&1; then
+    echo "[mvnw] 检测到系统已安装 Maven，直接使用系统 Maven。"
+    exec mvn "$@"
+fi
+
+if [ ! -x "$MVN_BIN" ]; then
+    echo "[mvnw] 未检测到 Maven，正在下载 Apache Maven $MVN_VERSION ..."
+    mkdir -p "$DIST_DIR"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MVN_VERSION/apache-maven-$MVN_VERSION-bin.tar.gz" -o "$DIST_DIR/maven.tar.gz"
+    else
+        wget -q "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/$MVN_VERSION/apache-maven-$MVN_VERSION-bin.tar.gz" -O "$DIST_DIR/maven.tar.gz"
+    fi
+    tar -xzf "$DIST_DIR/maven.tar.gz" -C "$DIST_DIR"
+    rm -f "$DIST_DIR/maven.tar.gz"
+    echo "[mvnw] Maven 下载完成。"
+fi
+
+exec "$MVN_BIN" "$@"

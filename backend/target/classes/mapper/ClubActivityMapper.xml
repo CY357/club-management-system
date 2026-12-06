@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.club.signup.mapper.ClubActivityMapper">
+
+    <!-- =========================================================
+         活动分页查询
+         - 学生端：service 层强制 status = 2（或显式传 2/3/4）
+         - 社长端：club_id 由后端按当前登录人注入
+         - 管理员端：status 可空（全部），可筛选待审核
+         关联 club 带出社团名称
+         ========================================================= -->
+    <select id="selectActivityPage" resultType="com.club.signup.vo.ActivityVO">
+        SELECT
+            a.id,
+            a.club_id,
+            a.title,
+            a.cover,
+            a.content,
+            a.location,
+            a.start_time,
+            a.end_time,
+            a.signup_start_time,
+            a.signup_end_time,
+            a.max_participants,
+            a.current_participants,
+            a.need_audit,
+            a.checkin_start_time,
+            a.checkin_end_time,
+            a.status,
+            a.reject_reason,
+            a.creator_id,
+            a.create_time,
+            c.name AS club_name
+        FROM club_activity a
+        LEFT JOIN club c ON c.id = a.club_id AND c.deleted = 0
+        WHERE a.deleted = 0
+        <if test="query.clubId != null">
+            AND a.club_id = #{query.clubId}
+        </if>
+        <if test="query.status != null">
+            AND a.status = #{query.status}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                a.title LIKE CONCAT('%', #{query.keyword}, '%')
+                OR a.location LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <choose>
+            <when test="query.status == 2">
+                <!-- 报名中：按报名截止时间升序，快截止的排前面 -->
+                ORDER BY a.signup_end_time ASC, a.id DESC
+            </when>
+            <when test="query.status == 3 or query.status == 4">
+                ORDER BY a.start_time DESC, a.id DESC
+            </when>
+            <otherwise>
+                ORDER BY a.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectActivityDetail" resultType="com.club.signup.vo.ActivityVO">
+        SELECT
+            a.id,
+            a.club_id,
+            a.title,
+            a.cover,
+            a.content,
+            a.location,
+            a.start_time,
+            a.end_time,
+            a.signup_start_time,
+            a.signup_end_time,
+            a.max_participants,
+            a.current_participants,
+            a.need_audit,
+            a.checkin_start_time,
+            a.checkin_end_time,
+            a.status,
+            a.reject_reason,
+            a.creator_id,
+            a.create_time,
+            c.name AS club_name
+        FROM club_activity a
+        LEFT JOIN club c ON c.id = a.club_id AND c.deleted = 0
+        WHERE a.deleted = 0 AND a.id = #{id}
+    </select>
+
+</mapper>

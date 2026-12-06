@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.club.signup.mapper.ClubMapper">
+
+    <!-- =========================================================
+         社团分页查询
+         1. 已通过审核的学生端列表：传入 status = 1
+         2. 管理员端：status 为空时查全部（含待审核 / 已驳回）
+         3. 关联 sys_user 带出申请人账号，便于审核
+         ========================================================= -->
+    <select id="selectClubPage" resultType="com.club.signup.vo.ClubVO">
+        SELECT
+            c.id,
+            c.name,
+            c.logo,
+            c.category,
+            c.intro,
+            c.president_id,
+            c.president_name,
+            c.member_count,
+            c.status,
+            c.reject_reason,
+            c.create_time,
+            u.username AS president_username
+        FROM club c
+        LEFT JOIN sys_user u ON u.id = c.president_id AND u.deleted = 0
+        WHERE c.deleted = 0
+        <if test="query.status != null">
+            AND c.status = #{query.status}
+        </if>
+        <if test="query.category != null and query.category != ''">
+            AND c.category = #{query.category}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                c.name LIKE CONCAT('%', #{query.keyword}, '%')
+                OR c.president_name LIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        ORDER BY c.id DESC
+    </select>
+
+    <select id="selectClubDetail" resultType="com.club.signup.vo.ClubVO">
+        SELECT
+            c.id,
+            c.name,
+            c.logo,
+            c.category,
+            c.intro,
+            c.president_id,
+            c.president_name,
+            c.member_count,
+            c.status,
+            c.reject_reason,
+            c.create_time,
+            u.username AS president_username
+        FROM club c
+        LEFT JOIN sys_user u ON u.id = c.president_id AND u.deleted = 0
+        WHERE c.deleted = 0 AND c.id = #{id}
+    </select>
+
+</mapper>
